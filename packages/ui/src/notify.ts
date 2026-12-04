@@ -1,4 +1,4 @@
-// Native notifications (Windows toasts, macOS banners) when a session finishes or needs you while Sinnect is in the
+// Native notifications (Windows toasts, macOS banners, Linux desktop notifications) when a session finishes or needs you while Sinnect is in the
 // background. The shell decides if the window is in front; clicking a toast
 // brings Sinnect back and flies to that session.
 

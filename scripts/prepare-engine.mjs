@@ -47,9 +47,12 @@ fs.rmSync(path.join(nm, tgz));
 console.log(`[prepare-engine] ${binPkg}@${sdkVersion} -> ${path.relative(root, dest0)}`);
 
 // 3. Node binary named the way Tauri expects: binaries/node-<target>[.exe]
+//    (binaries/sinnect-node-<target> on Linux)
 fs.mkdirSync(bins, { recursive: true });
 const ext = os === 'win32' ? '.exe' : '';
-const dest = path.join(bins, `node-${target}${ext}`);
+// On Linux it's sinnect-node, so the .deb/.rpm don't put a second "node" in /usr/bin.
+const name = os === 'linux' ? 'sinnect-node' : 'node';
+const dest = path.join(bins, `${name}-${target}${ext}`);
 const nodeBin = process.env.SINNECT_NODE_BIN || process.execPath;
 fs.copyFileSync(nodeBin, dest);
 fs.chmodSync(dest, 0o755);

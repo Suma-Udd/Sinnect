@@ -36,7 +36,7 @@ export const WorkerEdge = memo(function WorkerEdge(props: EdgeProps) {
         </path>
       )}
       {done && (
-        <circle r={5} fill="#d9f99d" style={{ filter: 'drop-shadow(0 0 7px #a3e635)' }}>
+        <circle className="glow-dot" r={5} fill="#d9f99d" style={{ filter: 'drop-shadow(0 0 7px #a3e635)' }}>
           <animateMotion dur="0.9s" repeatCount="1" fill="freeze" path={path} keyPoints="1;0" keyTimes="0;1" calcMode="spline" keySplines="0.4 0 0.2 1" />
           <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.85;1" dur="0.9s" fill="freeze" />
         </circle>

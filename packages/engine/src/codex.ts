@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openaiLabel, type ChatgptStatus } from './protocol.js';
 import { safeWebUrl } from './guard.js';
+import { linuxPathExtras, openTerminal } from './linux.js';
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 export type ServerRequestHandler = (method: string, params: any) => Promise<unknown>;
@@ -153,6 +154,7 @@ export function findCodex(picked: string | null): string | null {
     if (process.env.LOCALAPPDATA) dirs.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'codex'), path.join(process.env.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex'));
   } else {
     dirs.push('/opt/homebrew/bin', '/usr/local/bin', path.join(home, '.local', 'bin'), path.join(home, '.npm-global', 'bin'), path.join(home, '.volta', 'bin'));
+    if (process.platform === 'linux') dirs.push(...linuxPathExtras(home));
   }
   for (const d of dirs) {
     for (const n of names) {
@@ -262,7 +264,11 @@ export function openCodexInstall(): string | null {
     } else if (process.platform === 'darwin') {
       spawn('osascript', ['-e', `tell application "Terminal" to do script "${cmd}"`, '-e', 'tell application "Terminal" to activate'], { detached: true, stdio: 'ignore' }).unref();
     } else {
-      spawn('x-terminal-emulator', ['-e', `sh -c '${cmd}; read x'`], { detached: true, stdio: 'ignore' }).unref();
+      // Keep the window open afterwards so the user can read how it went.
+      // A distro's own Node keeps global packages in a root-owned folder; then
+      // install into ~/.local instead of asking for sudo (Sinnect looks there).
+      const linuxCmd = `if [ -w "$(npm prefix -g)" ]; then ${cmd}; else ${cmd} --prefix "$HOME/.local"; fi`;
+      return openTerminal(['sh', '-c', `${linuxCmd}; echo; echo 'Done. Press Enter to close this window and go back to Sinnect.'; read x`], os.homedir());
     }
     return null;
   } catch (err) {

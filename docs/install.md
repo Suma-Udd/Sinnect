@@ -4,6 +4,7 @@
 
 - [Windows](#windows)
 - [Mac (beta)](#mac-beta)
+- [Linux (beta)](#linux-beta)
 - [Signing in to Claude](#signing-in-to-claude)
 - [ChatGPT and OpenAI sessions](#chatgpt-and-openai-sessions)
 - [Gemini sessions](#gemini-sessions)
@@ -31,7 +32,38 @@ The Mac version is new and hasn't had much real-world testing yet, so expect rou
    ```
 4. Sign in and you're in.
 
-Linux isn't out yet.
+## Linux (beta)
+
+**[⬇ AppImage (any distro)](https://github.com/Suma-Udd/Sinnect/releases/latest/download/Sinnect-linux-x86_64.AppImage)** · **[⬇ .deb (Ubuntu, Debian, Mint)](https://github.com/Suma-Udd/Sinnect/releases/latest/download/Sinnect-linux-amd64.deb)** · **[⬇ .rpm (Fedora, openSUSE)](https://github.com/Suma-Udd/Sinnect/releases/latest/download/Sinnect-linux-x86_64.rpm)**
+
+For 64-bit Intel/AMD PCs with Ubuntu 22.04+, Debian 12+, Fedora 38+ or anything of the same age. The Linux version is new and hasn't run on many real PCs yet, so please [open an issue](https://github.com/Suma-Udd/Sinnect/issues/new/choose) if something's off.
+
+**.deb** (Ubuntu, Debian, Mint, Pop!_OS):
+```bash
+sudo apt install ./Sinnect-linux-amd64.deb
+```
+
+**.rpm** (Fedora, openSUSE):
+```bash
+sudo dnf install ./Sinnect-linux-x86_64.rpm
+```
+
+**AppImage** (any distro, nothing to install):
+```bash
+chmod +x Sinnect-linux-x86_64.AppImage
+./Sinnect-linux-x86_64.AppImage
+```
+If it complains about FUSE, add it once: `sudo apt install libfuse2` on Ubuntu 22.04, `sudo apt install libfuse2t64` on Ubuntu 24.04 and newer, `sudo dnf install fuse-libs` on Fedora.
+
+Then open Sinnect from your app menu and sign in (see below).
+
+Good to know:
+- **Updates.** The AppImage updates itself. The .deb and .rpm ask for your password once per update, because they install system-wide.
+- **Blank or white window?** That's a known graphics driver issue in WebKitGTK, the engine Linux apps like this one use to draw. Sinnect already works around it on NVIDIA, but if you still see it, start Sinnect once from a terminal with `SINNECT_SAFE_GPU=1 sinnect` (or `SINNECT_SAFE_GPU=1 ./Sinnect-linux-x86_64.AppImage`). If that fixes it, add the variable to your app menu entry.
+- **Smooth on slow graphics.** On PCs without a working GPU driver (virtual machines, remote desktops), Sinnect draws on the CPU and switches to lighter effects by itself when the board gets busy. Same look, just less glow.
+- **Notifications.** They use your desktop's normal notifications. On Wayland, clicking one might only highlight Sinnect in the taskbar instead of jumping to it; that's Wayland keeping apps from stealing focus.
+- **Sign in with Claude** opens your terminal app (GNOME Terminal, Konsole, Ptyxis, kitty and others). If yours isn't found, set `TERMINAL` to it, or run the `claude` command Sinnect shows you.
+- **ChatGPT sessions** need Codex: the **Install** button runs `npm install -g @openai/codex` in a terminal, and if your npm folder belongs to root it installs into `~/.local` instead. You need `npm` from your distro or [nodejs.org](https://nodejs.org).
 
 ## Signing in to Claude
 
@@ -57,4 +89,4 @@ Pick **Runs on: Gemini** in the new session card, paste a Gemini API key once (t
 
 Sinnect checks for updates when it opens and every few hours. When a new version is out, a card pops up bottom right: click **Update and restart**. You can also check by hand in Settings or with `Ctrl+F` > Check for updates.
 
-Your settings, keys and saved boards live in `%APPDATA%\Sinnect\` on Windows and `~/.sinnect/` on Mac.
+Your settings, keys and saved boards live in `%APPDATA%\Sinnect\` on Windows, `~/.sinnect/` on Mac and `~/.local/share/dev.sinnect.app/` on Linux.

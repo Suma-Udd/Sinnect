@@ -13,6 +13,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Engine } from './engine.js';
 import type { ClientMsg, EngineMsg } from './protocol.js';
 import { allowedOrigin, isInside, sameToken } from './guard.js';
+import { cleanAppImageEnv, linuxPathExtras, withExtraPath } from './linux.js';
 
 const port = Number(process.env.SINNECT_PORT || 4317);
 const token = process.env.SINNECT_TOKEN || 'dev';
@@ -33,6 +34,14 @@ if (process.platform === 'darwin') {
   const extra = ['/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', path.join(os.homedir(), '.local/bin'), '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
   const have = (process.env.PATH || '').split(':').filter(Boolean);
   process.env.PATH = [...have, ...extra.filter((p) => !have.includes(p))].join(':');
+}
+
+// Linux: drop the AppImage's own library paths so sessions get the user's real
+// environment, and add the usual tool folders the app menu leaves out of PATH.
+if (process.platform === 'linux') {
+  const cleaned = cleanAppImageEnv();
+  if (cleaned.length) console.log(`[sinnect] AppImage: cleaned ${cleaned.join(', ')}`);
+  process.env.PATH = withExtraPath(process.env.PATH, linuxPathExtras());
 }
 
 const clients = new Set<WebSocket>();

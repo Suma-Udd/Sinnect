@@ -9,6 +9,7 @@ import type { WorkerStats } from '@engine/protocol';
 import { isActive, totalTokens, useApp, type AppNode, type SessionNodeData } from '../store';
 import { STATUS, compact, modelLabel, money } from '../lib';
 import { send } from '../engine';
+import { useLite } from '../perf';
 
 const zoomSel = (s: { transform: [number, number, number] }) => s.transform[2];
 
@@ -112,6 +113,7 @@ export const SessionNode = memo(function SessionNode({ id, data, selected }: Nod
   const zoom = useStore(zoomSel);
   const ref = useRef<HTMLDivElement>(null);
   const pinned = useApp((s) => !!s.pinned[data.sessionId]);
+  const lite = useLite();
   // Helpers fly out of their boss card.
   const from = useRef(spawnOffset(id)).current;
   const isHelper = !!st?.config.parentId;
@@ -184,10 +186,10 @@ export const SessionNode = memo(function SessionNode({ id, data, selected }: Nod
     >
       {/* breathing glow while working */}
       {active && (
-        <div className="breathe pointer-events-none absolute -inset-[6px] rounded-[22px]" style={{ boxShadow: `0 0 24px 2px color-mix(in srgb, ${color} 45%, transparent)` }} />
+        <div className="breathe pointer-events-none absolute -inset-[6px] rounded-[22px]" style={{ '--glow': color, boxShadow: `0 0 24px 2px color-mix(in srgb, ${color} 45%, transparent)` } as React.CSSProperties} />
       )}
       <div
-        className="relative overflow-hidden rounded-[18px] border bg-card transition-colors duration-200"
+        className="card-body relative overflow-hidden rounded-[18px] border bg-card transition-colors duration-200"
         style={{
           borderColor: selected ? '#ff6b4a' : status === 'waiting' ? color : 'var(--color-line)',
           boxShadow: '0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04)',
@@ -253,7 +255,7 @@ export const SessionNode = memo(function SessionNode({ id, data, selected }: Nod
         <div className="mt-2 flex items-center gap-3 border-t border-line/70 px-4 py-2.5 text-[11.5px] text-ink-2">
           <div className="flex items-center gap-1" title="Tokens used (input + output)">
             <Zap size={12} className="text-ink-3" />
-            <NumberFlow value={totalTokens(st)} format={{ notation: 'compact', maximumFractionDigits: 1 }} className="font-mono tabular-nums" />
+            <NumberFlow animated={!lite} value={totalTokens(st)} format={{ notation: 'compact', maximumFractionDigits: 1 }} className="font-mono tabular-nums" />
           </div>
           <Cost usd={st.costUsd} className="font-mono tabular-nums text-ink-3" />
           <div className="ml-auto flex items-center gap-2 text-ink-3">

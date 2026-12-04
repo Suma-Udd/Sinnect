@@ -2,14 +2,15 @@ name: Build and release
 
 # Release a new version: Actions tab > "Build and release" > Run workflow, type
 # the version (like 0.1.5) and optional notes. It bumps the version, tags it,
-# builds and tests the Windows installer and the Mac apps, and publishes the
+# builds and tests the Windows installer, the Mac apps and the Linux packages,
+# and publishes the
 # release. Installed copies of Sinnect see the update the next time they open.
 #
 # Leave the version empty for a test build (files only show up under the run).
 # Pushing a v* tag yourself also publishes a release. Pull requests that change
 # the app shell get a test build too.
 #
-# The Mac build is a beta: if it breaks, the Windows release still goes out.
+# The Mac and Linux builds are betas: if one breaks, the Windows release still goes out.
 
 on:
   workflow_dispatch:
@@ -218,9 +219,71 @@ jobs:
           name: install-recording-mac-${{ matrix.name }}
           path: smoke/
 
+  linux:
+    needs: prepare
+    # The oldest supported Ubuntu, so the app runs on older distros too
+    # (programs built on a newer one can need a newer glibc than users have).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install the Linux build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev patchelf file \
+            xvfb dbus-x11 dunst openbox xdotool imagemagick
+      - run: npm ci
+      - run: npm test
+
+      - name: Build the AppImage, .deb and .rpm
+        run: |
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          else
+            npx tauri build
+          fi
+
+      - name: Name the files
+        run: |
+          b=src-tauri/target/release/bundle
+          ls -la $b/appimage $b/deb $b/rpm
+          cp $b/appimage/*.AppImage Sinnect-linux-x86_64.AppImage
+          cp $b/deb/*.deb Sinnect-linux-amd64.deb
+          cp $b/rpm/*.rpm Sinnect-linux-x86_64.rpm
+          # The in-app updater checks these signatures before installing an update.
+          if [[ -n "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            for f in Sinnect-linux-*; do
+              src=$(ls $b/*/*."${f##*.}" | head -1)
+              if [[ -f "$src.sig" ]]; then cp "$src.sig" "$f.sig"; else npx tauri signer sign "$f"; fi
+            done
+          fi
+          ls -la Sinnect-linux-*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sinnect-linux
+          path: Sinnect-linux-*
+
+      - name: Install it like a user would and open it
+        run: ./scripts/linux-smoke.sh Sinnect-linux-amd64.deb Sinnect-linux-x86_64.AppImage smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-recording-linux
+          path: smoke/
+
   publish:
-    needs: [prepare, windows, mac]
-    # Windows has to work. Mac is a beta, so it ships when it worked.
+    needs: [prepare, windows, mac, linux]
+    # Windows has to work. Mac and Linux are betas, so they ship when they worked.
     if: always() && needs.prepare.outputs.publish == 'true' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -240,7 +303,11 @@ jobs:
           node scripts/latest-json.mjs "${{ needs.prepare.outputs.version }}" "$NOTES" \
             windows-x86_64=Sinnect-Setup.exe \
             darwin-aarch64=Sinnect-mac-arm64.app.tar.gz \
-            darwin-x86_64=Sinnect-mac-intel.app.tar.gz
+            darwin-x86_64=Sinnect-mac-intel.app.tar.gz \
+            linux-x86_64-appimage=Sinnect-linux-x86_64.AppImage \
+            linux-x86_64-deb=Sinnect-linux-amd64.deb \
+            linux-x86_64-rpm=Sinnect-linux-x86_64.rpm \
+            linux-x86_64=Sinnect-linux-x86_64.AppImage
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -258,6 +325,12 @@ jobs:
             Sinnect-mac-arm64.app.tar.gz.sig
             Sinnect-mac-intel.app.tar.gz
             Sinnect-mac-intel.app.tar.gz.sig
+            Sinnect-linux-x86_64.AppImage
+            Sinnect-linux-x86_64.AppImage.sig
+            Sinnect-linux-amd64.deb
+            Sinnect-linux-amd64.deb.sig
+            Sinnect-linux-x86_64.rpm
+            Sinnect-linux-x86_64.rpm.sig
             latest.json
           body: |
             ${{ inputs.notes }}
@@ -273,5 +346,12 @@ jobs:
             2. Open it and drag Sinnect into Applications.
             3. The app isn't signed by Apple yet, so the first time macOS blocks it. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway** (on older macOS you can right click the app > **Open**). If it says the app "is damaged", run this in Terminal: `xattr -dr com.apple.quarantine /Applications/Sinnect.app`
             4. Open Sinnect and click **Sign in with Claude** (or use an API key in Settings).
+
+            ## Install on Linux (beta, untested on real PCs so far)
+            Needs a 64-bit Intel/AMD PC with Ubuntu 22.04+, Debian 12+, Fedora 38+ or similar.
+            - **Ubuntu, Debian, Mint, Pop!_OS:** download **Sinnect-linux-amd64.deb** and run `sudo apt install ./Sinnect-linux-amd64.deb`.
+            - **Fedora, openSUSE:** download **Sinnect-linux-x86_64.rpm** and run `sudo dnf install ./Sinnect-linux-x86_64.rpm`.
+            - **Any distro:** download **Sinnect-linux-x86_64.AppImage**, run `chmod +x Sinnect-linux-x86_64.AppImage`, then open it. If it says FUSE is missing, run `sudo apt install libfuse2` (Ubuntu 22.04) or `sudo apt install libfuse2t64` (Ubuntu 24.04+).
+            - Open Sinnect from your app menu and click **Sign in with Claude** (or use an API key in Settings). Blank window? Start it once with `SINNECT_SAFE_GPU=1 sinnect`. More in the [install guide](https://github.com/Suma-Udd/Sinnect/blob/main/docs/install.md#linux-beta).
 
             Already have Sinnect? It'll offer this update the next time you open it.

@@ -175,6 +175,38 @@ body,
   animation: caret 1s step-end infinite;
 }
 
+html[data-os='linux'] {
+  color-scheme: dark;
+}
+
+/* ---------- lighter effects (perf.ts turns these on when Linux draws slowly) ----------
+   Same look, cheaper to draw: frosted glass becomes solid, the working glow
+   stays but stops pulsing, and the light dots on wires lose their halo. */
+html[data-lite] .glass {
+  background: rgba(30, 30, 31, 0.97);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-lite] [class*='backdrop-blur'] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-lite] .breathe {
+  animation: none;
+  opacity: 1;
+  /* a crisp ring instead of a wide blurred glow: no blur to redraw */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow) 50%, transparent) !important;
+}
+html[data-lite] .card-body {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+html[data-lite] .shimmer-text {
+  animation: none;
+}
+html[data-lite] .glow-dot {
+  filter: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .breathe,
   .spin-slow,

@@ -48,7 +48,7 @@ export const PulseEdge = memo(function PulseEdge(props: EdgeProps) {
           const forward = p.from === source;
           return (
             <motion.g key={p.id} initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <circle r={5} fill="#ffc2b3" style={{ filter: 'drop-shadow(0 0 6px #ff6b4a)' }}>
+              <circle className="glow-dot" r={5} fill="#ffc2b3" style={{ filter: 'drop-shadow(0 0 6px #ff6b4a)' }}>
                 <animateMotion dur="1.1s" repeatCount="1" fill="freeze" path={path} keyPoints={forward ? '0;1' : '1;0'} keyTimes="0;1" calcMode="spline" keySplines="0.4 0 0.2 1" />
                 <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.85;1" dur="1.1s" fill="freeze" />
               </circle>

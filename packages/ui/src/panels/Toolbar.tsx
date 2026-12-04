@@ -15,10 +15,12 @@ import { liveByWorkspace } from '../workspace-scope';
 import { send } from '../engine';
 import { checkForUpdate, installUpdate, useUpdate } from '../updater';
 import { spring } from '../lib';
+import { useLite } from '../perf';
 
 export function Toolbar() {
   const name = useApp((s) => s.workspaceName);
   const sessions = useApp((s) => s.sessions);
+  const lite = useLite();
   const rf = useReactFlow();
   const list = Object.values(sessions);
   const tokens = list.reduce((a, s) => a + totalTokens(s), 0);
@@ -59,7 +61,7 @@ export function Toolbar() {
       <div className="glass fixed right-4 top-3 z-40 flex h-11 items-center gap-3 rounded-2xl border border-line pl-4 pr-1.5 shadow-xl">
         <div className="flex items-center gap-1.5 text-[12.5px] text-ink-2" title="Total tokens across all sessions">
           <Zap size={13} className="text-st-waiting" />
-          <NumberFlow value={tokens} format={{ notation: 'compact', maximumFractionDigits: 1 }} className="font-mono tabular-nums" />
+          <NumberFlow animated={!lite} value={tokens} format={{ notation: 'compact', maximumFractionDigits: 1 }} className="font-mono tabular-nums" />
         </div>
         <Cost usd={cost} className="font-mono text-[12.5px] text-ink-3" />
         <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }} onClick={add} className="flex h-8 items-center gap-1.5 rounded-xl bg-accent px-3 text-[12.5px] font-semibold text-white shadow-[0_6px_18px_rgba(255,107,74,0.4)]">
