@@ -14,6 +14,8 @@ and wire them together so they share what they're doing.
 <a href="https://github.com/Suma-Udd/Sinnect/releases/latest/download/Sinnect-mac-arm64.dmg"><img src="https://img.shields.io/badge/Mac_%28Apple_Silicon%29-2a2a2a?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Apple Silicon Mac" /></a>
 &nbsp;
 <a href="https://github.com/Suma-Udd/Sinnect/releases/latest/download/Sinnect-mac-intel.dmg"><img src="https://img.shields.io/badge/Mac_%28Intel%29-2a2a2a?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Intel Mac" /></a>
+&nbsp;
+<a href="https://github.com/Suma-Udd/Sinnect/releases/latest/download/Sinnect-linux-x86_64.AppImage"><img src="https://img.shields.io/badge/Linux_%28AppImage%29-2a2a2a?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux (AppImage)" /></a>
 
 [![Latest release](https://img.shields.io/github/v/release/Suma-Udd/Sinnect?color=ff6b4a&label=release)](https://github.com/Suma-Udd/Sinnect/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Suma-Udd/Sinnect/total?color=2a2a2a)](https://github.com/Suma-Udd/Sinnect/releases)
@@ -83,6 +85,8 @@ and wire them together so they share what they're doing.
 That's it. Sinnect updates itself from inside the app.
 
 > On a Mac? The Mac build is a fresh beta and needs one extra click to open the first time. See the [Mac steps](docs/install.md#mac-beta).
+>
+> On Linux? There's a beta AppImage, plus a .deb and .rpm. See the [Linux steps](docs/install.md#linux-beta).
 
 ## Try it for free
 
@@ -94,7 +98,7 @@ npm install && npm run demo   # then open http://127.0.0.1:4317
 
 ## Learn more
 
-- 📦 [Install and sign in](docs/install.md): Windows, Mac, Claude, ChatGPT and Gemini
+- 📦 [Install and sign in](docs/install.md): Windows, Mac, Linux, Claude, ChatGPT and Gemini
 - ✨ [All features](docs/features.md): everything Sinnect can do, in detail
 - 🛠️ [Development](docs/development.md): build it yourself, how it's made, how releases work
 - 🤖 [AGENTS.md](AGENTS.md): the full brief for AI coding agents working on this repo

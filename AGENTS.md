@@ -4,7 +4,7 @@ The brief for AI coding agents (Claude Code, Codex, Gemini CLI, Cursor, and frie
 
 ## What Sinnect is
 
-A desktop app (Windows, plus a Mac beta) with an infinite n8n-style canvas where every node is a live AI coding session. Sessions can run on Claude, OpenAI (ChatGPT plan via Codex, or API key) or Gemini. You can wire sessions together so they message each other, group them into families, and they coordinate file edits through a zero-token "Hub" so two sessions never edit the same file blindly.
+A desktop app (Windows, plus Mac and Linux betas) with an infinite n8n-style canvas where every node is a live AI coding session. Sessions can run on Claude, OpenAI (ChatGPT plan via Codex, or API key) or Gemini. You can wire sessions together so they message each other, group them into families, and they coordinate file edits through a zero-token "Hub" so two sessions never edit the same file blindly.
 
 - Repo: `github.com/Suma-Udd/Sinnect`, public, MIT. Default branch `main`.
 - The owner doesn't write code. Agents write almost everything, the owner judges by using the app and looking at screenshots.
@@ -18,6 +18,9 @@ src-tauri/            Tauri 2 shell (Rust)
                       commands: engine_info, stop_engine_for_update, notify;
                       startup trace in %TEMP%/sinnect-start.log; strips \\?\ paths for Node
   tauri.conf.json     version, bundles (NSIS + dmg), updater endpoint + pubkey, window
+  tauri.linux.conf.json  Linux-only overrides: AppImage + .deb + .rpm, and the bundled
+                      Node is called sinnect-node there (a "node" in /usr/bin would
+                      clash with the user's own Node)
   installer/          NSIS header/sidebar art
   icons/, app-icon.png  app icons (app-icon.png is the 1024px source)
 packages/engine/      Node engine (TypeScript, bundled with esbuild to dist/engine.mjs)
@@ -44,6 +47,8 @@ packages/engine/      Node engine (TypeScript, bundled with esbuild to dist/engi
   src/templates.ts    session templates (validation + persistence)
   src/auth.ts         "My Claude account" login check + sign-in via bundled claude
   src/mock-session.ts demo mode fake sessions
+  src/linux.ts        Linux helpers: find a terminal on any distro, PATH extras for app-menu
+                      launches, strip AppImage library paths before sessions start
   src/guard.ts        safety checks: who may connect to the engine, the keys file no session
                       may open, one-line hub text, safe links
   src/protocol.ts     ALL shared types between engine and UI. The UI imports it
@@ -52,7 +57,7 @@ packages/engine/      Node engine (TypeScript, bundled with esbuild to dist/engi
   sim/*.ts            simulators (token drain, fake Gemini). Run with npx tsx sim/<file>.ts
 packages/ui/          React 18 + Vite UI
   src/App.tsx, store.ts (zustand), engine.ts (WS client), actions.ts, workspace.ts,
-  notify.ts, updater.ts, lib.ts, Intro.tsx (opening animation), templates.ts
+  notify.ts, updater.ts, lib.ts, perf.ts (Linux: lighter effects when the frame rate drops), Intro.tsx (opening animation), templates.ts
   src/canvas/         Canvas, SessionNode (compact card), FamilyNode, PulseEdge, WorkerEdge
   src/panels/         SetupCard (new session), ExpandedSession, Toolbar, CommandPalette,
                       SignInCard, UpdateCard, Memory, HelperSettings, OpenAISettings, Onboarding
@@ -61,7 +66,7 @@ scripts/
   prepare-engine.mjs  copies engine bundle + Claude Code binary + Node into src-tauri before build
   set-version.mjs     bumps version in every package.json, tauri.conf.json, Cargo
   latest-json.mjs     writes latest.json for the updater
-  windows-smoke.ps1, mac-smoke.sh   CI: install like a user, launch, check engine, record
+  windows-smoke.ps1, mac-smoke.sh, linux-smoke.sh   CI: install like a user, launch, check engine, record
   demo.mjs            npm run demo
 docs/                 user docs (install, features, development), screenshots, logo
 .github/workflows/    ci.yml, release.yml ("Build and release")
@@ -78,7 +83,9 @@ npm run dev:ui            # Vite dev server for the UI
 npm run app:dev           # real Tauri window (needs Rust + Tauri prerequisites)
 ```
 
-Cloud/Linux agents can't run the real desktop app or reach most model APIs. Use demo mode in a browser (Playwright, deviceScaleFactor 2) for screenshots and UI checks.
+Cloud agents can't reach most model APIs. Use demo mode in a browser (Playwright, deviceScaleFactor 2) for screenshots and UI checks.
+
+A Linux container can build and run the real Linux app: `sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf xvfb dbus-x11 openbox xdotool imagemagick`, then `npx tauri build`, install the .deb and start `sinnect` on Xvfb (set `SINNECT_MOCK=1` for demo sessions). `scripts/linux-smoke.sh` shows the whole routine. For performance checks in real WebKitGTK without rebuilding, run the demo engine and drive `/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser` through `WebKitWebDriver` (package webkit2gtk-driver). Containers have no GPU, so WebKitGTK there is the worst case.
 
 ## How the pieces talk
 
@@ -93,7 +100,7 @@ Cloud/Linux agents can't run the real desktop app or reach most model APIs. Use 
 
 **File claims.** Edits through file tools are auto-claimed by the hook. Higher priority wins; equal priority negotiates, max 2 rounds, then the dynamic island asks the user. Shell edits (sed etc.) are not caught, that's a known gap.
 
-**Data on disk.** `%APPDATA%\Sinnect\` on Windows, `~/.sinnect/` elsewhere: `settings.json`, `secrets.json` (API keys, owner-only permissions), `workspaces/`, templates, memory (unless pointed at a vault). Never log or ship keys.
+**Data on disk.** `%APPDATA%\Sinnect\` on Windows, `~/.sinnect/` elsewhere (the installed app passes its own data folder, `~/.local/share/dev.sinnect.app/` on Linux): `settings.json`, `secrets.json` (API keys, owner-only permissions), `workspaces/`, templates, memory (unless pointed at a vault). Never log or ship keys.
 
 **Security.** Treat everything a model writes as untrusted, it may be repeating a prompt injection.
 - The UI never loads anything from the internet because a reply said so: markdown images become links, links never navigate the app window, and the Tauri CSP (`tauri.conf.json`) only allows the app's own files plus the local engine. No inline scripts.
@@ -101,6 +108,8 @@ Cloud/Linux agents can't run the real desktop app or reach most model APIs. Use 
 - No session may open `secrets.json` (`isSecretFile()`). Gemini/OpenAI file tools ask before reading or writing outside the working folder, except on full auto.
 - The engine socket only accepts the app window and local pages (`allowedOrigin()`) and the token never goes into a session's environment.
 - `test/guard.test.ts` guards all of this.
+
+**Linux drawing.** WebKitGTK is much slower than WebView2 without a GPU. The shell switches to CPU drawing when there's no GPU render node (`/dev/dri/renderD*`) and turns off the DMA-BUF renderer on NVIDIA (blank window bug); `SINNECT_SAFE_GPU=1` forces both. The UI (`perf.ts`) watches the frame rate on Linux while sessions work and sets `html[data-lite]` when it stays under ~32 fps: no backdrop blur, static glow rings, no glow on wire dots, numbers stop rolling. New expensive effects need a lite fallback in `styles.css`.
 
 **Look and feel.**
 - Dark charcoal canvas `#161616`, dot grid, accent ember orange `#ff6b4a` (hover `#ff8a6e`). Fonts Geist + Geist Mono, icons lucide.
@@ -125,15 +134,16 @@ Only the owner releases (or an agent when explicitly asked):
 
 1. Merge the PR.
 2. Actions > **Build and release** > Run workflow on `main`, with a version (like `0.2.1`) and 1 to 3 sentences of notes (shown in the in-app update popup).
-3. The workflow bumps versions (`set-version.mjs`), commits "Release vX", tags, builds the signed Windows installer and both Mac dmgs, smoke-tests them, writes `latest.json`, and publishes the release. About 15 minutes.
+3. The workflow bumps versions (`set-version.mjs`), commits "Release vX", tags, builds the signed Windows installer, both Mac dmgs and the Linux AppImage/.deb/.rpm, smoke-tests them, writes `latest.json`, and publishes the release. About 15 minutes.
 
 Empty version = test build (artifacts only). PRs touching `src-tauri/`, `scripts/`, the workflow or the lockfile get a test build automatically. The updater signing key is the repo secret `TAURI_SIGNING_PRIVATE_KEY`; agents can't read or write it, and must never commit any key.
 
-Release assets: `Sinnect-Setup.exe` (+ `.sig`), `Sinnect-mac-arm64.dmg`, `Sinnect-mac-intel.dmg`, `latest.json`. The README download links point at these names, so don't rename them.
+Release assets: `Sinnect-Setup.exe` (+ `.sig`), `Sinnect-mac-arm64.dmg`, `Sinnect-mac-intel.dmg`, `Sinnect-linux-x86_64.AppImage`, `Sinnect-linux-amd64.deb`, `Sinnect-linux-x86_64.rpm` (each + `.sig`), `latest.json`. latest.json has `linux-x86_64-appimage`/`-deb`/`-rpm` so each install updates with its own format. The README download links point at these names, so don't rename them.
 
 ## Known gaps
 
 - Windows exe isn't Authenticode-signed (SmartScreen warning), Mac app isn't notarized.
-- Mac build, OpenAI/Codex and Gemini have had little real-world testing.
+- Mac build, Linux build, OpenAI/Codex and Gemini have had little real-world testing.
+- Linux: x86_64 only (no ARM yet). On Wayland a notification click can't always pull the window to the front.
 - Can't change permission mode on a running Claude session.
 - Edits done through the shell bypass file claims.

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire as makeRequire } from 'node:module';
+import { openTerminal } from './linux.js';
 
 const configDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 
@@ -61,7 +62,7 @@ export function openLogin(claudePath: string | null): string | null {
       const script = `tell application "Terminal" to do script "cd ~ && '${bin.replace(/'/g, "'\\''")}'"`;
       spawn('osascript', ['-e', script, '-e', 'tell application "Terminal" to activate'], { detached: true, stdio: 'ignore' }).unref();
     } else {
-      spawn('x-terminal-emulator', ['-e', bin], { cwd, detached: true, stdio: 'ignore' }).unref();
+      return openTerminal([bin], cwd);
     }
     return null;
   } catch (err) {
