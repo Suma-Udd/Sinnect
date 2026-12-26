@@ -17,6 +17,7 @@ import { isSignedIn, openLogin } from './auth.js';
 import { commitTemplates, demoTemplates, loadTemplates, upsertTemplate } from './templates.js';
 import { MemoryStore, REFLECT_PROMPT, parseReflection, projectOf } from './memory.js';
 import type { MemoryToolName } from './session.js';
+import { FileAccess } from './files.js';
 import { HELPERS_TAG, KEEP_DONE_HELPERS, MAX_SPAWN_ROUNDS, resolveModelName, WORKER_TIMEOUT_MS, classifyTask, clipSummary, isWorkerKind, workerName, workerPrompt, type SpawnOptions, type WorkerSpec } from './workers.js';
 import type {
   ClientMsg,
@@ -56,6 +57,7 @@ export class Engine {
   private families: Family[] = [];
   private templates: SessionTemplate[] = [];
   private settings: EngineSettings;
+  private files: FileAccess;
   private key: string | null = null;
   private geminiKey: string | null = null;
   private openaiKey: string | null = null;
@@ -115,6 +117,7 @@ export class Engine {
     this.settings.memoryPath = this.resolveMemoryPath();
     this.memory = new MemoryStore(() => this.settings.memoryPath);
     this.templates = loadTemplates(opts.dataDir);
+    this.files = new FileAccess([opts.dataDir], (m) => this.send(m));
     if (opts.mock && !this.templates.length) this.templates = demoTemplates();
     // Older versions left this file readable by other users on the machine.
     try {
@@ -897,6 +900,7 @@ export class Engine {
   }
 
   async handle(msg: ClientMsg) {
+    if (this.files.handle(msg)) return;
     switch (msg.t) {
       case 'snapshot':
         return this.send({ t: 'ready', snapshot: this.snapshot() });
