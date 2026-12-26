@@ -378,6 +378,12 @@ export type ClientMsg =
   | { t: 'files.read'; root: string; path: string }
   /** `baseMtime` is the version the editor opened; a newer file on disk is not overwritten. */
   | { t: 'files.write'; root: string; path: string; text: string; baseMtime: number }
+  /** Terminal panel: real shells the engine runs in a folder. */
+  | { t: 'term.list' }
+  | { t: 'term.open'; id: string; cwd: string; cols: number; rows: number; title?: string }
+  | { t: 'term.input'; id: string; data: string }
+  | { t: 'term.resize'; id: string; cols: number; rows: number }
+  | { t: 'term.close'; id: string }
   | { t: 'auth.login' }
   | { t: 'auth.check' }
   /** Sign in to ChatGPT through Codex (opens the browser). */
@@ -422,7 +428,25 @@ export type EngineMsg =
   | { t: 'memory.learned'; sessionId: string; notes: MemoryNote[] }
   | { t: 'files.dir'; root: string; dir: string; entries: FileEntry[]; truncated?: boolean; error?: string }
   /** `conflict`: the file changed on disk since it was opened, nothing was saved. */
-  | { t: 'files.file'; root: string; path: string; text: string; mtime: number; saved?: boolean; conflict?: boolean; error?: string; binary?: boolean };
+  | { t: 'files.file'; root: string; path: string; text: string; mtime: number; saved?: boolean; conflict?: boolean; error?: string; binary?: boolean }
+  /** Every shell with its recent output, for a (re)connecting UI. `unavailable`: why terminals can't be used here. */
+  | { t: 'term.list'; terminals: TerminalSnapshot[]; unavailable: string | null }
+  | { t: 'term.opened'; terminal: TerminalInfo }
+  | { t: 'term.data'; id: string; data: string }
+  | { t: 'term.exit'; id: string; exitCode: number }
+  | { t: 'term.closed'; id: string };
+
+export interface TerminalInfo {
+  id: string;
+  cwd: string;
+  title: string;
+  alive: boolean;
+  exitCode?: number;
+}
+
+export interface TerminalSnapshot extends TerminalInfo {
+  buffer: string;
+}
 
 /** One entry of a folder in the Files panel. */
 export interface FileEntry {
