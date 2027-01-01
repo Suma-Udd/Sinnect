@@ -51,6 +51,8 @@ packages/engine/      Node engine (TypeScript, bundled with esbuild to dist/engi
                       launches, strip AppImage library paths before sessions start
   src/guard.ts        safety checks: who may connect to the engine, the keys file no session
                       may open, one-line hub text, safe links
+  src/files.ts        files panel: list/read/save inside a session's folder, never Sinnect's data folder
+  src/terminals.ts    terminal panel: real shells through node-pty (native, copied by prepare-engine.mjs)
   src/protocol.ts     ALL shared types between engine and UI. The UI imports it
                       directly, so keep it free of Node imports.
   test/*.test.ts      node:test suites (hub, workers, memory, providers, token drain...)
@@ -60,13 +62,14 @@ packages/ui/          React 18 + Vite UI
   notify.ts, updater.ts, lib.ts, perf.ts (Linux: lighter effects when the frame rate drops), Intro.tsx (opening animation), templates.ts
   src/canvas/         Canvas, SessionNode (compact card), FamilyNode, PulseEdge, WorkerEdge
   src/panels/         SetupCard (new session), ExpandedSession, Toolbar, CommandPalette,
-                      SignInCard, UpdateCard, Memory, HelperSettings, OpenAISettings, Onboarding
+                      SignInCard, UpdateCard, Memory, FilesPanel, TerminalPanel, HelperSettings, OpenAISettings, Onboarding
   src/island/         DynamicIsland (prompts from the top), Usage (plan limits)
 scripts/
   prepare-engine.mjs  copies engine bundle + Claude Code binary + Node into src-tauri before build
   set-version.mjs     bumps version in every package.json, tauri.conf.json, Cargo
   latest-json.mjs     writes latest.json for the updater
   windows-smoke.ps1, mac-smoke.sh, linux-smoke.sh   CI: install like a user, launch, check engine, record
+  terminal-smoke.mjs  CI: opens a real shell through the installed engine (Windows)
   demo.mjs            npm run demo
 docs/                 user docs (install, features, development), screenshots, logo
 .github/workflows/    ci.yml, release.yml ("Build and release")
@@ -117,6 +120,7 @@ A Linux container can build and run the real Linux app: `sudo apt-get install li
 - Everything moves (Motion): glowing working cards, rolling counters (NumberFlow), light along wires, morphing expand. Keep it smooth on huge boards (virtualized feeds, glance mode when zoomed out).
 - Names, paths and model text can be any length and may have no spaces: truncate one-liners, use `wrap-anywhere` on free text, and check the 900x600 minimum window.
 - When you change visuals, take before/after screenshots in demo mode.
+- Never call `confirm()` directly: in the desktop app it's async and always truthy. Use `await ask()` from `src/ask.ts`.
 - README uses static screenshots only, no gifs or videos.
 
 **Code style.** TypeScript strict, ES modules, small focused files. Comments explain the why in plain English. Tests use `node:test` + `tsx`. Keep `protocol.ts` the single source of shared types.

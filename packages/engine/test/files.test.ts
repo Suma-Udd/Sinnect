@@ -107,3 +107,22 @@ test('a different spelling of the data folder is refused too (case-insensitive d
   assert.ok('error' in f.list(root, '.Sinnect'));
   assert.ok('error' in f.list(data.toUpperCase(), ''), 'nor as the root itself');
 });
+
+test('a save that fails is answered with the reason, not thrown', (t) => {
+  const { root } = project();
+  const sent: EngineMsg[] = [];
+  const f = new FileAccess([], (m) => sent.push(m));
+  const r = f.read(root, 'README.md');
+  assert.ok('text' in r);
+  const save = () => f.handle({ t: 'files.write', root, path: 'README.md', text: 'new', baseMtime: r.mtime });
+  // Mocked, because root (CI containers) may write to read-only files.
+  const write = t.mock.method(fs, 'writeFileSync', () => {
+    throw Object.assign(new Error('denied'), { code: 'EACCES' });
+  });
+  save();
+  write.mock.restore();
+  fs.rmSync(path.join(root, 'README.md'));
+  save();
+  const errors = sent.map((m) => (m.t === 'files.file' && !m.saved ? m.error : null));
+  assert.deepEqual(errors, ['This file is read-only.', 'This file is gone.']);
+});

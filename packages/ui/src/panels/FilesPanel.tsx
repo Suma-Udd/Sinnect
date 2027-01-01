@@ -10,6 +10,7 @@ import remarkGfm from 'remark-gfm';
 import { Check, ChevronRight, Eye, File, FileCode2, FileText, Folder, FolderCode, FolderOpen, Loader2, Lock, PenLine, RefreshCw, RotateCcw, Search, TriangleAlert, X } from 'lucide-react';
 import type { Claim, EngineMsg, FileEntry } from '@engine/protocol';
 import { useApp } from '../store';
+import { ask } from '../ask';
 import { onEngine, send } from '../engine';
 import { spring } from '../lib';
 // The same safe links and no-fetch images as replies: a file can hold injected text too.
@@ -36,6 +37,8 @@ interface Tab {
   saving?: boolean;
   justSaved?: boolean;
   error?: string;
+  /** Why the last save failed. The text stays in the editor. */
+  saveError?: string;
   conflict?: { text: string; mtime: number };
 }
 
@@ -79,14 +82,14 @@ function Panel({ root, title }: { root: string; title: string }) {
         const f = m as FileMsg;
         const t = tabsRef.current.find((x) => x.path === f.path);
         if (!t) return;
-        if (f.conflict) return patch(f.path, { saving: false, conflict: { text: f.text, mtime: f.mtime } });
-        if (f.error && !f.saved) return patch(f.path, t.loaded ? { saving: false } : { error: f.error, loaded: false });
+        if (f.conflict) return patch(f.path, { saving: false, saveError: undefined, conflict: { text: f.text, mtime: f.mtime } });
+        if (f.error && !f.saved) return patch(f.path, t.loaded ? { saving: false, saveError: f.error } : { error: f.error, loaded: false });
         if (f.saved) {
-          patch(f.path, { saving: false, saved: f.text, base: f.mtime, conflict: undefined, justSaved: true });
+          patch(f.path, { saving: false, saved: f.text, base: f.mtime, conflict: undefined, saveError: undefined, justSaved: true });
           setTimeout(() => patch(f.path, { justSaved: false }), 1600);
           return;
         }
-        patch(f.path, (x) => ({ loaded: true, error: undefined, text: f.text, saved: f.text, base: f.mtime, doc: x.doc + 1, conflict: undefined }));
+        patch(f.path, (x) => ({ loaded: true, error: undefined, text: f.text, saved: f.text, base: f.mtime, doc: x.doc + 1, conflict: undefined, saveError: undefined }));
       }
     });
     send({ t: 'files.list', root, dir: '' });
@@ -115,12 +118,12 @@ function Panel({ root, title }: { root: string; title: string }) {
     setTabs((list) => [...list, { path: rel, loaded: false, text: '', saved: '', base: 0, doc: 0, mode: 'edit' }]);
     send({ t: 'files.read', root, path: rel });
   };
-  const closeTab = (rel: string) => {
+  const closeTab = async (rel: string) => {
     const t = tabs.find((x) => x.path === rel);
-    if (t && dirty(t) && !confirm(`Discard your unsaved changes to ${rel}?`)) return;
-    const rest = tabs.filter((x) => x.path !== rel);
+    if (t && dirty(t) && !(await ask(`Discard your unsaved changes to ${rel}?`))) return;
+    const rest = tabsRef.current.filter((x) => x.path !== rel);
     setTabs(rest);
-    if (active === rel) setActive(rest.at(-1)?.path ?? null);
+    setActive((a) => (a === rel ? (rest.at(-1)?.path ?? null) : a));
   };
   const save = (t: Tab | null, over?: number) => {
     if (!t || !t.loaded || t.saving) return;
@@ -129,13 +132,13 @@ function Panel({ root, title }: { root: string; title: string }) {
     patch(t.path, { saving: true });
     send({ t: 'files.write', root, path: t.path, text: t.text, baseMtime: base });
   };
-  const reload = (t: Tab) => {
-    if (dirty(t) && !confirm(`Throw away your changes and load ${t.path} from disk again?`)) return;
+  const reload = async (t: Tab) => {
+    if (dirty(t) && !(await ask(`Throw away your changes and load ${t.path} from disk again?`))) return;
     patch(t.path, { loaded: false });
     send({ t: 'files.read', root, path: t.path });
   };
-  const close = () => {
-    if (anyDirty && !confirm('Some files have unsaved changes. Close and discard them?')) return;
+  const close = async () => {
+    if (anyDirty && !(await ask('Some files have unsaved changes. Close and discard them?'))) return;
     useTools.setState({ files: null });
   };
 
@@ -281,6 +284,11 @@ function Panel({ root, title }: { root: string; title: string }) {
                   <button onClick={() => save(tab, tab.conflict!.mtime)} className="shrink-0 rounded-[9px] bg-accent px-2.5 py-1 font-semibold text-white transition hover:bg-accent-hi">
                     Keep mine
                   </button>
+                </Banner>
+              )}
+              {tab?.saveError && !tab.conflict && (
+                <Banner key="save-error" tone="warn">
+                  <span className="min-w-0 flex-1 wrap-anywhere">Not saved. {tab.saveError} Your changes are still here.</span>
                 </Banner>
               )}
               {holder && !tab?.conflict && (

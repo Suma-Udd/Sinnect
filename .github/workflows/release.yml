@@ -135,6 +135,9 @@ jobs:
       - name: Install it like a user would and film it
         shell: pwsh
         run: ./scripts/windows-smoke.ps1 -Installer ./Sinnect-Setup.exe -Out smoke
+      - name: Open a real terminal in the installed app's engine
+        shell: pwsh
+        run: node scripts/terminal-smoke.mjs "$env:LOCALAPPDATA/Sinnect/node.exe" "$env:LOCALAPPDATA/Sinnect/engine/engine.mjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

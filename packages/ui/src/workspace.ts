@@ -4,6 +4,7 @@
 import type { SessionState } from '@engine/protocol';
 import { helperSpot, newWorkspaceId, useApp, type AppNode } from './store';
 import { toast } from 'sonner';
+import { ask } from './ask';
 import { onEngine, send } from './engine';
 import { freeName, hasOwnFile, isOpenWorkspace } from './workspace-file';
 import { isFinishedHelper, mergeFamilies, mergeLinks, splitSessions } from './workspace-scope';
@@ -198,21 +199,26 @@ export async function newWorkspace() {
   const n = Object.keys(s.sessions).length;
   // Nothing running, so leave() won't ask: still warn before a never-saved board with cards on it is lost.
   if (n && !running().length && !hasOwnFile(s.workspaceName, s.workspaces, s.workspaceId)) {
-    if (!confirm(`Close ${n} session(s) and start an empty workspace? This board was never saved, so it is lost.`)) return;
+    if (!(await ask(`Close ${n} session(s) and start an empty workspace? This board was never saved, so it is lost.`))) return;
   }
   if ((await leave()) === 'cancel') return;
   useApp.getState().set({ workspaceName: 'My workspace', workspaceId: newWorkspaceId() });
 }
 
 /** Delete a saved workspace and stop its sessions, whether it is open or running in the background. */
-export function deleteWorkspace(name: string) {
-  const s = useApp.getState();
-  const open = isOpenWorkspace(name, s.workspaceName);
-  const id = s.workspaces.find((w) => w.name === name)?.id;
-  const background = !open && id ? Object.values(s.parked).filter((x) => x.config.workspace === id) : [];
-  const n = open ? Object.keys(s.sessions).length : background.length;
-  const ask = n ? `Delete "${name}" and stop its ${n} session(s)? This can't be undone.` : `Delete the saved workspace "${name}"? This can't be undone.`;
-  if (!confirm(ask)) return;
+export async function deleteWorkspace(name: string) {
+  const look = () => {
+    const s = useApp.getState();
+    const open = isOpenWorkspace(name, s.workspaceName);
+    const id = s.workspaces.find((w) => w.name === name)?.id;
+    const background = !open && id ? Object.values(s.parked).filter((x) => x.config.workspace === id) : [];
+    return { open, background, n: open ? Object.keys(s.sessions).length : background.length };
+  };
+  const { n } = look();
+  const question = n ? `Delete "${name}" and stop its ${n} session(s)? This can't be undone.` : `Delete the saved workspace "${name}"? This can't be undone.`;
+  if (!(await ask(question))) return;
+  // The board may have changed while the question was open.
+  const { open, background } = look();
   send({ t: 'workspace.delete', name });
   for (const x of background) send({ t: 'session.remove', id: x.id });
   if (!open) return;

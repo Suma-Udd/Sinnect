@@ -6,6 +6,8 @@
 
 - **Pan, zoom, box-select, minimap.** Right-click or press `Tab` to start a session. Zoomed far out, cards turn into small pills so huge boards stay smooth.
 - **Live cards.** Each session shows what it's doing right now, its status, tokens used and cost. Double-click to morph it open into the full conversation, tool calls, files, token breakdown and messages.
+- **Files.** The Files button in an open session shows its folder, with a light editor. It won't save over a file a session changed meanwhile, and tells you when a session is editing the one you have open.
+- **Terminal.** The Terminal button opens a real shell in the session's folder, in a panel at the bottom. `` Ctrl+` `` shows and hides it.
 - **Families.** Colored frames for sessions working on the same topic. Drag a card in or out to change membership; moving the frame moves its sessions.
 - **Command palette.** `Ctrl+F` to search sessions, jump to the ones that need you, spawn sessions or families, open workspaces and more.
 - **Workspaces.** Save and load whole boards. Autosaves every few seconds. Saved sessions come back with a **Resume** button.
