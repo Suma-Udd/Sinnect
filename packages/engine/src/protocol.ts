@@ -373,6 +373,11 @@ export type ClientMsg =
   | { t: 'memory.list' }
   | { t: 'memory.keep'; ids: string[] }
   | { t: 'memory.delete'; ids: string[] }
+  /** Files panel. `root` is a session's working folder, paths are relative to it. */
+  | { t: 'files.list'; root: string; dir: string }
+  | { t: 'files.read'; root: string; path: string }
+  /** `baseMtime` is the version the editor opened; a newer file on disk is not overwritten. */
+  | { t: 'files.write'; root: string; path: string; text: string; baseMtime: number }
   | { t: 'auth.login' }
   | { t: 'auth.check' }
   /** Sign in to ChatGPT through Codex (opens the browser). */
@@ -414,7 +419,17 @@ export type EngineMsg =
   /** Full memory list, sent after every change. */
   | { t: 'memory'; notes: MemoryNote[] }
   /** A session just saved these notes. The UI shows "Sinnect learned N things". */
-  | { t: 'memory.learned'; sessionId: string; notes: MemoryNote[] };
+  | { t: 'memory.learned'; sessionId: string; notes: MemoryNote[] }
+  | { t: 'files.dir'; root: string; dir: string; entries: FileEntry[]; truncated?: boolean; error?: string }
+  /** `conflict`: the file changed on disk since it was opened, nothing was saved. */
+  | { t: 'files.file'; root: string; path: string; text: string; mtime: number; saved?: boolean; conflict?: boolean; error?: string; binary?: boolean };
+
+/** One entry of a folder in the Files panel. */
+export interface FileEntry {
+  name: string;
+  dir: boolean;
+  size: number;
+}
 
 export interface WorkspaceInfo {
   name: string;

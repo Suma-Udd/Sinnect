@@ -20,6 +20,7 @@ import { focusSession } from './actions';
 import { LearnedCard, MemorySheet } from './panels/Memory';
 import { Onboarding } from './panels/Onboarding';
 import { LeaveDialog } from './panels/LeaveDialog';
+import { ToolPanels } from './panels/SessionTools';
 
 let booted = false;
 
@@ -88,6 +89,7 @@ function Shell() {
       <MemorySheet />
       <LearnedCard />
       <CommandPalette />
+      <ToolPanels />
       <LeaveDialog />
       <Onboarding rf={rf} />
       <Intro />

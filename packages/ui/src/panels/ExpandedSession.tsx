@@ -30,6 +30,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { inTauri, send } from '../engine';
 import { toast } from 'sonner';
 import { STATUS, compact, modelLabel, shortPath } from '../lib';
+import { SessionTools } from './SessionTools';
 
 const EMPTY: FeedItem[] = [];
 
@@ -110,6 +111,7 @@ function Header({ st, color }: { st: SessionState; color: string }) {
           </motion.div>
         </AnimatePresence>
       </div>
+      <SessionTools cwd={st.config.cwd} name={st.config.name} />
       {isActive(st) && (
         <button onClick={() => send({ t: 'session.interrupt', id: st.id })} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-[12.5px] text-ink-2 hover:border-st-waiting hover:text-st-waiting">
           <Hand size={14} /> Interrupt
@@ -253,7 +255,7 @@ const Row = memo(function Row({ item, result, streaming }: { item: FeedItem; res
 
 /** Claude's replies are markdown: headings, lists, tables, code. */
 const MD_PLUGINS = [remarkGfm];
-const MD_COMPONENTS: Components = {
+export const MD_COMPONENTS: Components = {
   a: ({ href, children }) => <SafeLink href={href}>{children}</SafeLink>,
   // A reply can't make the app fetch a picture from the internet: the address of
   // an image is a way to smuggle data out (and to track when a chat is opened).
