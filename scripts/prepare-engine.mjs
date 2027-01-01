@@ -46,6 +46,19 @@ execSync(`tar -xzf "${tgz}" -C "${binPkg}" --strip-components=1`, { cwd: nm, std
 fs.rmSync(path.join(nm, tgz));
 console.log(`[prepare-engine] ${binPkg}@${sdkVersion} -> ${path.relative(root, dest0)}`);
 
+// 2b. node-pty, for the terminal panel: a native module, so it can't be bundled into engine.mjs.
+//     Only the target's build is copied (its prebuild, or what npm compiled on Linux). Without one
+//     the app still works, the terminal panel just says why it can't start.
+const pty = path.join(root, 'node_modules', 'node-pty');
+for (const part of ['package.json', 'LICENSE', 'lib', `prebuilds/${os}-${cpu}`, 'build/Release']) {
+  if (part === 'build/Release' && os !== 'linux') continue;
+  if (fs.existsSync(path.join(pty, part))) fs.cpSync(path.join(pty, part), path.join(nm, 'node-pty', part), { recursive: true });
+}
+// npm may skip node-pty's install script, which is what makes this helper executable.
+const helper = path.join(nm, 'node-pty', 'prebuilds', `${os}-${cpu}`, 'spawn-helper');
+if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
+console.log('[prepare-engine] node-pty copied');
+
 // 3. Node binary named the way Tauri expects: binaries/node-<target>[.exe]
 //    (binaries/sinnect-node-<target> on Linux)
 fs.mkdirSync(bins, { recursive: true });
