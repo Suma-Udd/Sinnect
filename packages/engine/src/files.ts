@@ -117,7 +117,12 @@ export class FileAccess {
     }
     if (!st.isFile()) return { error: 'Not a file.' };
     if (st.size > MAX_FILE_BYTES) return { error: `Too big to open here (${Math.round(st.size / 1024)} KB).` };
-    const buf = fs.readFileSync(full);
+    let buf: Buffer;
+    try {
+      buf = fs.readFileSync(full);
+    } catch (e) {
+      return { error: `Can't read this file: ${(e as NodeJS.ErrnoException).code ?? e}.` };
+    }
     // A NUL byte early on: an image, an archive, a build output. Not something to edit as text.
     if (buf.subarray(0, 8000).includes(0)) return { error: 'This is a binary file.', binary: true };
     return { text: buf.toString('utf8'), mtime: st.mtimeMs };
@@ -132,8 +137,15 @@ export class FileAccess {
     if ('error' in now) return { ok: false, error: now.error };
     if (Math.abs(now.mtime - baseMtime) > 1) return { ok: false, conflict: now };
     // Write in place, so the file keeps its mode and owner (a script stays executable).
-    fs.writeFileSync(full, text);
-    return { ok: true, mtime: fs.statSync(full).mtimeMs };
+    try {
+      fs.writeFileSync(full, text);
+      return { ok: true, mtime: fs.statSync(full).mtimeMs };
+    } catch (e) {
+      // Answered like any other refusal, or the panel would wait for a reply that never comes.
+      const code = (e as NodeJS.ErrnoException).code;
+      const denied = code === 'EACCES' || code === 'EPERM' || code === 'EROFS';
+      return { ok: false, error: denied ? 'This file is read-only.' : `Can't write this file: ${code ?? e}.` };
+    }
   }
 }
 
